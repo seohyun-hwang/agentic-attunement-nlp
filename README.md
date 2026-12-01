@@ -1,8 +1,19 @@
 # Frame of Mind
 
-Write a prompt, capture or upload a photo, and submit both to a vision-capable LLM. The response can include visible expression cues.
+Write a prompt, capture or upload a photo, and get a reply that takes your expression into account. The photo is read for emotion, the emotion is combined with your message, and a local LLM answers in a tone that fits.
 
-## Run locally
+## Run locally with the local LLM (recommended)
+
+Everything runs on your machine with Python 3.10+ and [Ollama](https://ollama.com):
+
+```sh
+ollama pull llama3
+./backend/run.sh
+```
+
+Open http://localhost:8000. This serves the site and the full pipeline (photo → emotion → combined prompt → Llama 3 → reply). See [backend/README.md](backend/README.md) for how it works, its settings, and how to plug in a custom emotion model.
+
+## Run locally with OpenAI instead
 
 With Node.js 22 or newer:
 

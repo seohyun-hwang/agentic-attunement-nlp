@@ -186,7 +186,7 @@ async function getResponse(prompt) {
   body.append("prompt", prompt);
   body.append("image", photo, photo.name);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 45000);
+  const timer = setTimeout(() => controller.abort(), 180000);
   try {
     const result = await fetch(endpoint || "/api/analyze", { method: "POST", body, signal: controller.signal });
 
