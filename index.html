@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Pair a prompt with a photo to get a response informed by visible expression.">
+<title>Frame of Mind</title>
+<link rel="stylesheet" href="style.css">
+<script src="config.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header><div class="top"><a class="brand" href="./"><span class="logo" aria-hidden="true">◉</span> Frame of Mind</a><button id="settings-button" class="quiet" type="button">⚙ &nbsp; Connection</button></div></header>
+<main>
+<section class="intro">
+
+<h1>Ask with a photo.</h1>
+<p>Add a question and a photo to get a response with more context.</p>
+</section>
+<form id="composer">
+<div class="grid">
+<section class="card">
+<div class="card-head"><span class="icon" aria-hidden="true">Aa</span><div><h2>Your prompt</h2><p>What’s on your mind?</p></div></div>
+<label class="sr" for="prompt">Your prompt</label>
+<div class="field"><textarea id="prompt" maxlength="3000" placeholder="Ask a question or share what you’re thinking…" required></textarea><span id="count">0 / 3000</span></div>
+<button type="button" class="example" id="example">Try an example <span aria-hidden="true">↗</span></button>
+</section>
+<section class="card">
+<div class="card-head"><span class="icon" aria-hidden="true">◎</span><div><h2>Your photo</h2><p>Preview your photo before sending.</p></div></div>
+<div class="view">
+<div id="empty"><div class="focus-mark" aria-hidden="true">◎</div></div>
+<video id="camera" autoplay playsinline muted hidden></video>
+<img id="preview" alt="Photo selected for your prompt" hidden>
+<div class="shutter">
+<button id="start" type="button" class="secondary">Open camera</button>
+<button id="capture" type="button" class="secondary" hidden>Take photo</button>
+</div>
+</div>
+<div class="photo-actions">
+<span id="photo-state" role="status"></span>
+<button id="stop" type="button" class="quiet" hidden>Cancel</button>
+<button id="remove" type="button" class="quiet" hidden>Remove photo</button>
+<button id="upload" type="button" class="quiet">Upload photo</button>
+<input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+</div>
+</section>
+</div>
+<div class="submit-row"><p>Your photo is sent only when you select Get response.</p><button class="primary" id="submit" type="submit">Get response <span aria-hidden="true">↗</span></button></div>
+<p id="status" role="status"></p>
+</form>
+<section class="card output" aria-labelledby="output-title">
+<div class="card-head"><span class="icon" aria-hidden="true">✦</span><div><h2 id="output-title">Response</h2><p id="result-label" aria-live="polite">Your response will appear here.</p></div></div>
+<ul id="expressions" aria-label="Estimated expressions" hidden></ul>
+<div id="response" aria-live="polite" hidden></div>
+</section>
+</main>
+<dialog id="settings">
+<form id="connection">
+<h2>Backend connection</h2>
+<p>Leave this blank to use the site’s built-in vision model, or enter your own API endpoint.</p>
+<label for="endpoint">API endpoint</label>
+<input id="endpoint" placeholder="https://your-backend.example/analyze" autocomplete="off">
+<p id="connection-error" role="alert"></p>
+<div class="dialog-actions"><button type="button" class="quiet" id="close">Cancel</button><button class="primary" type="submit">Save connection</button></div>
+</form>
+</dialog>
+</body>
+</html>
