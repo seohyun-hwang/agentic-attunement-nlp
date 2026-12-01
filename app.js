@@ -186,7 +186,7 @@ async function getResponse(prompt) {
   body.append("prompt", prompt);
   body.append("image", photo, photo.name);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 45000);
+  const timer = setTimeout(() => controller.abort(), 120000);
   try {
     const result = await fetch(endpoint || "/api/analyze", { method: "POST", body, signal: controller.signal });
 
@@ -228,6 +228,45 @@ function renderResult(payload) {
   byId("result-label").textContent = expressions.hidden ? "" : "Visible expression cues";
   byId("response").textContent = payload.response;
   byId("response").hidden = false;
+
+  // Render ONNX latency + agentic draft/critique log
+  const panel = byId("agent-panel");
+  const summary = byId("agent-summary");
+  const traceContainer = byId("agent-trace");
+  if (!panel || !summary || !traceContainer) return;
+
+  traceContainer.replaceChildren();
+  const telemetry = payload.telemetry;
+  if (telemetry && Array.isArray(telemetry.trace)) {
+    const msText = Number.isFinite(telemetry.onnx_ms)
+      ? `ONNX Vision: ${telemetry.onnx_ms} ms`
+      : "";
+    const stepsText = `${telemetry.iterations} agent ${telemetry.iterations === 1 ? "pass" : "passes"}`;
+    summary.textContent = `Behind the scenes · ${msText}${msText ? " · " : ""}${stepsText}`;
+
+    for (const entry of telemetry.trace) {
+      const block = document.createElement("div");
+      block.className = "trace-step";
+
+      const heading = document.createElement("strong");
+      heading.textContent = `Pass ${entry.step}${entry.approved ? " (Approved)" : " (Refined)"}`;
+
+      const draftEl = document.createElement("p");
+      draftEl.className = "trace-draft";
+      draftEl.textContent = "Draft: " + entry.draft;
+
+      const critiqueEl = document.createElement("p");
+      critiqueEl.className = "trace-critique";
+      critiqueEl.textContent = "Critique: " + entry.critique;
+
+      block.append(heading, draftEl, critiqueEl);
+      traceContainer.append(block);
+    }
+    panel.open = false;
+    panel.hidden = false;
+  } else {
+    panel.hidden = true;
+  }
 }
 
 byId("composer").addEventListener("submit", async (event) => {
@@ -244,10 +283,12 @@ byId("composer").addEventListener("submit", async (event) => {
   byId("example").disabled = true;
   refreshControls();
   showStatus();
-  byId("response").hidden = true;
-  byId("expressions").hidden = true;
-  byId("result-label").textContent = "Preparing your response…";
   try {
+    byId("response").hidden = true;
+    byId("expressions").hidden = true;
+    const agentPanel = byId("agent-panel");
+    if (agentPanel) agentPanel.hidden = true;
+    byId("result-label").textContent = "Preparing your response…";
     renderResult(await getResponse(prompt));
   } catch (error) {
     byId("result-label").textContent = "Response unavailable";

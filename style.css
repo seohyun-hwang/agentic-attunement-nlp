@@ -57,3 +57,11 @@ dialog input{width:100%;padding:11px;border:1px solid var(--line);border-radius:
 .shutter #capture{background:var(--accent);color:#fff}
 #empty{transform:translateY(-14px)}
 #photo-state{font-size:.82rem;color:var(--muted)}
+
+#agent-panel{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+#agent-summary{cursor:pointer;font-size:.84rem;font-weight:600;color:var(--accent);user-select:none}
+#agent-trace{margin-top:10px;display:flex;flex-direction:column;gap:10px}
+.trace-step{background:#f7faf9;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:.84rem}
+.trace-step strong{display:block;margin-bottom:6px;color:var(--text)}
+.trace-draft{margin-bottom:6px;white-space:pre-wrap}
+.trace-critique{color:var(--accent);font-style:italic}
