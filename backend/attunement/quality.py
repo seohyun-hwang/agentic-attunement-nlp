@@ -6,7 +6,8 @@ from dataclasses import dataclass
 
 from PIL import Image, ImageFilter, ImageOps, ImageStat, UnidentifiedImageError
 
-ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
+ALLOWED_FORMATS = {"JPEG", "MPO", "PNG", "WEBP"}  # MPO: multi-frame JPEG from phones and cameras
+MAX_PIXELS = 40_000_000
 MAX_SIDE = 1024
 _LAPLACIAN = ImageFilter.Kernel((3, 3), [0, 1, 0, 1, -4, 1, 0, 1, 0], scale=1, offset=128)
 
@@ -50,6 +51,8 @@ def prepare_photo(data: bytes, blur_threshold: float = 0.0) -> Photo:
         image = Image.open(io.BytesIO(data))
         if image.format not in ALLOWED_FORMATS:
             raise PhotoError("Choose a JPEG, PNG, or WebP photo up to 10 MB.")
+        if image.width * image.height > MAX_PIXELS:  # checked before decoding, which is what costs memory
+            raise PhotoError("That photo’s dimensions are too large. Use one under 40 megapixels.")
         image.load()
     except PhotoError:
         raise
@@ -57,6 +60,8 @@ def prepare_photo(data: bytes, blur_threshold: float = 0.0) -> Photo:
         raise PhotoError("Couldn’t read that photo. Choose a JPEG, PNG, or WebP image.") from None
 
     image = ImageOps.exif_transpose(image)
+    if image.mode.startswith("I"):  # 16- and 32-bit greyscale: scale down to 8 bits
+        image = image.convert("I").point(lambda value: value * (1 / 256)).convert("L")
     if image.mode in ("RGBA", "LA", "P"):
         rgba = image.convert("RGBA")
         background = Image.new("RGB", rgba.size, (255, 255, 255))

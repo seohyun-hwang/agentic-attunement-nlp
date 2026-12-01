@@ -25,6 +25,10 @@ def labels(raw):
      [("happy", 0.88), ("neutral", 0.11)]),
     ([("surprise", 0.9), ("fear", 0.3)], [("surprise", 0.9), ("fear", 0.3)]),
     ({"face_visible": True, "emotions": [], "cues": []}, []),
+    ({"emotion": "happy", "probabilities": [0.02, 0.9, 0.08]}, [("happy", None)]),
+    ({"result": "happy", "confidence": 0.9}, [("happy", 0.9)]),
+    ({"happy": 0.91, "sad": 0.04, "latency_ms": 35, "faces": 1}, [("happy", 0.91)]),
+    ([[{"label": "joy", "score": 0.9}, {"label": "anger", "score": 0.05}]], [("joy", 0.9)]),
     (None, []), (42, []), ({}, []),
 ])
 def test_normalize_accepts_many_shapes(raw, expected):
@@ -113,3 +117,27 @@ def test_model_matching():
     assert Ollama.match("gemma", installed) == "gemma:7b"
     assert Ollama.match("gemma:7b", installed) == "gemma:7b"
     assert Ollama.match("mistral", installed) is None
+
+
+def test_normalize_accepts_numpy_like_values():
+    class Scalar(float):  # stands in for numpy.float32, which is a numbers.Real but not a float subclass
+        pass
+
+    class Array:
+        def tolist(self):
+            return [{"dominant_emotion": "happy", "emotion": {"happy": 91.2, "sad": 4.0}}]
+
+    assert labels({"happy": Scalar(0.9)}) == [("happy", 0.9)]
+    assert [l for l, _ in labels(Array())] == ["happy"]
+
+
+def test_unusual_photo_formats():
+    import io
+    from PIL import Image
+    out = io.BytesIO()
+    Image.effect_noise((200, 200), 60).convert("I").point(lambda v: v * 256).convert("I;16").save(out, format="PNG")
+    assert prepare_photo(out.getvalue()).width == 200
+    out = io.BytesIO()
+    Image.new("L", (7000, 6000)).save(out, format="PNG")
+    with pytest.raises(PhotoError, match="megapixels"):
+        prepare_photo(out.getvalue())

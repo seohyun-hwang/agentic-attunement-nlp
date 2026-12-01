@@ -46,8 +46,9 @@ EMOTION_API_URL=http://localhost:5000/predict ./backend/run.sh
 ```
 
 **As a Python function.** Set `EMOTION_PYTHON=package.module:function`. The function receives the
-JPEG bytes and may be sync or async. Run the backend with the model's packages installed in the same
-environment and its folder on `PYTHONPATH`.
+JPEG bytes and may be sync or async. `run.sh` puts the repo root on the import path, so a package
+folder at the top of the repo works as is. Install the model's own packages into `backend/.venv`
+(`backend/.venv/bin/pip install …`).
 
 ```python
 # emotion_model/predict.py
@@ -57,7 +58,7 @@ def predict_emotion(image_bytes: bytes):
 ```
 
 ```bash
-PYTHONPATH=. EMOTION_PYTHON=emotion_model.predict:predict_emotion ./backend/run.sh
+EMOTION_PYTHON=emotion_model.predict:predict_emotion ./backend/run.sh
 ```
 
 Either way, return whichever shape is easiest. All of these are understood:
@@ -71,7 +72,7 @@ Either way, return whichever shape is easiest. All of these are understood:
 [{"dominant_emotion": "happy", "emotion": {"happy": 91.2, "sad": 4.0}}]   # DeepFace output
 ```
 
-The top three labels are kept. If the recogniser fails or times out, the backend falls back to the
+numpy values are fine. The top three labels are kept. If the recogniser fails or times out, the backend falls back to the
 vision model, and if that is unavailable too it still answers from the words alone.
 
 ## API

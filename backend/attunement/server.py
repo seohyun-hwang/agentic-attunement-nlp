@@ -122,7 +122,7 @@ def create_app(
         prompt = prompt.strip()
 
         try:
-            photo = prepare_photo(data, settings.blur_threshold)
+            photo = await asyncio.to_thread(prepare_photo, data, settings.blur_threshold)
         except PhotoError as error:
             return fail(str(error), 422)
 

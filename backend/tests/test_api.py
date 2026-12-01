@@ -137,3 +137,10 @@ def test_serves_frontend_and_cors(settings, fake, tmp_path):
         preflight = client.options("/api/analyze", headers={
             "origin": "http://localhost:5173", "access-control-request-method": "POST"})
         assert preflight.headers["access-control-allow-origin"] == "*"
+
+
+def test_broken_python_hook_falls_back(settings, fake):
+    settings = dataclasses.replace(settings, emotion_provider="python", emotion_python="no_such_module_xyz:predict")
+    with client_for(settings, fake) as client:
+        body = post(client).json()
+        assert body["emotions"][0]["label"] == "anxious" and "no_such_module_xyz" in body["meta"]["warnings"][0]

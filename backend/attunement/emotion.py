@@ -18,6 +18,7 @@ import inspect
 import json
 import logging
 import math
+import numbers
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -30,10 +31,13 @@ log = logging.getLogger("attunement.emotion")
 
 MAX_EMOTIONS = 3
 MIN_CONFIDENCE = 0.1
-_LABEL_KEYS = ("label", "emotion", "dominant_emotion", "name", "class", "prediction")
+_LABEL_KEYS = ("label", "emotion", "dominant_emotion", "name", "class", "prediction", "result")
 _SCORE_KEYS = ("confidence", "score", "probability", "prob")
 _LIST_KEYS = ("emotions", "predictions", "scores", "probabilities", "results", "result", "emotion")
 _CUE_KEYS = ("cues", "observations", "description")
+# Numeric fields that sit beside the scores in some outputs and are not emotions.
+_NOT_EMOTIONS = ("latency", "time", "duration", "elapsed", "ms", "faces", "count", "num", "id", "index",
+                 "age", "width", "height", "box", "region", "x", "y", "w", "h", "top", "left", "right", "bottom")
 
 
 class EmotionError(RuntimeError):
@@ -59,9 +63,10 @@ class EmotionReading:
 
 
 def _score(value: Any) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):  # Real also covers numpy scalars
         return None
-    return float(value)
+    value = float(value)
+    return value if math.isfinite(value) and value >= 0 else None
 
 
 def _clean(label: Any) -> str:
@@ -69,6 +74,8 @@ def _clean(label: Any) -> str:
 
 
 def _collect(raw: Any, out: list[tuple[str, float | None]], cues: list[str]) -> None:
+    if not isinstance(raw, (str, bytes, dict, list, tuple)) and callable(getattr(raw, "tolist", None)):
+        raw = raw.tolist()  # numpy arrays and scalars
     if isinstance(raw, str):
         if _clean(raw):
             out.append((_clean(raw), None))
@@ -86,15 +93,18 @@ def _collect(raw: Any, out: list[tuple[str, float | None]], cues: list[str]) -> 
                     cues.append(" ".join(cue.split())[:120])
         nested = next((raw[k] for k in _LIST_KEYS if isinstance(raw.get(k), (list, dict))), None)
         if nested is not None:
+            before = len(out)
             _collect(nested, out, cues)
-            return
+            if len(out) > before:
+                return  # otherwise it held nothing usable (e.g. a bare probability vector): try the label
         label = next((raw[k] for k in _LABEL_KEYS if isinstance(raw.get(k), str)), None)
         if label is not None:
             score = next((_score(raw[k]) for k in _SCORE_KEYS if _score(raw.get(k)) is not None), None)
             out.append((_clean(label), score))
             return
         for key, value in raw.items():  # {"happy": 0.9, "sad": 0.1}
-            if isinstance(key, str) and _score(value) is not None and key not in _SCORE_KEYS:
+            if (isinstance(key, str) and _score(value) is not None and key not in _SCORE_KEYS
+                    and not any(part in _NOT_EMOTIONS for part in key.lower().replace("-", "_").split("_"))):
                 out.append((_clean(key), _score(value)))
 
 
@@ -127,6 +137,7 @@ async def from_http(settings: Settings, client: httpx.AsyncClient, jpeg: bytes) 
             settings.emotion_api_url,
             files={settings.emotion_api_field: ("photo.jpg", jpeg, "image/jpeg")},
             timeout=settings.emotion_timeout,
+            follow_redirects=True,
         )
         response.raise_for_status()
         return normalize(response.json(), "http")
@@ -138,8 +149,9 @@ def load_callable(spec: str) -> Callable[[bytes], Any]:
     module_name, _, attribute = spec.partition(":")
     try:
         function = getattr(importlib.import_module(module_name), attribute or "predict")
-    except (ImportError, AttributeError) as error:
-        raise EmotionError("could not import EMOTION_PYTHON=" + spec + ": " + str(error)) from error
+    except Exception as error:  # a model module can fail on import in any way (missing weights, bad spec)
+        raise EmotionError("could not import EMOTION_PYTHON=" + spec + ": "
+                           + type(error).__name__ + ": " + str(error)) from error
     if not callable(function):
         raise EmotionError("EMOTION_PYTHON=" + spec + " is not callable")
     return function
@@ -206,8 +218,7 @@ async def read_emotion(settings: Settings, ollama: Ollama, client: httpx.AsyncCl
         chain.append("http")
     if provider in ("auto", "python") and settings.emotion_python:
         chain.append("python")
-    if provider in ("auto", "ollama") or not chain:
-        chain.append("ollama")  # also the fallback when a custom recogniser is down
+    chain.append("ollama")  # the default, and the fallback when a custom recogniser is down
 
     problems: list[str] = []
     for name in chain:
